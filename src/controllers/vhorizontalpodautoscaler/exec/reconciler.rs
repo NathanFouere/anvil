@@ -2,8 +2,8 @@ use crate::kubernetes_api_objects::exec::prelude::*;
 use crate::kubernetes_api_objects::spec::prelude::*;
 use crate::reconciler::exec::{io::*, reconciler::*};
 use crate::reconciler::spec::io::*;
-use crate::vhpa_controller::model::reconciler as model_reconciler;
-use crate::vhpa_controller::trusted::{
+use crate::vhorizontalpodautoscaler::model::reconciler as model_reconciler;
+use crate::vhorizontalpodautoscaler::trusted::{
     exec_types::*, spec_types::VHorizontalPodAutoscalerView, step::*,
 };
 use crate::vstd_ext::{seq_lib::*, string_map::StringMap, string_view::*, vec_lib::*};

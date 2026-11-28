@@ -1,6 +1,6 @@
 use crate::kubernetes_api_objects::spec::prelude::*;
 use crate::reconciler::spec::{io::*, reconciler::*};
-use crate::vhpa_controller::trusted::{spec_types::*, step::*};
+use crate::vhorizontalpodautoscaler::trusted::{spec_types::*, step::*};
 use vstd::prelude::*;
 
 verus! {

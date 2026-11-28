@@ -56,5 +56,11 @@ if [ "$app" == "rabbitmq" ]; then
     build_controller_image "vstatefulset" "$@"
 fi
 
+# For VHpaController, also build the VReplicaSet controller (its dependency).
+if [ "$app" == "vhorizontalpodautoscaler" ]; then
+    build_controller_image "vdeployment" "$@"
+    build_controller_image "vreplicaset" "$@"
+fi
+
 # Set up cluster and deploy the controller as a pod.
 "$(dirname "$0")/deploy.sh" "$app" local

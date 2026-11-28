@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vhorizontalpodautoscaler-controller
+  namespace: vhorizontalpodautoscaler
+  labels:
+    app.kubernetes.io/name: vhorizontalpodautoscaler-controller
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vhorizontalpodautoscaler-controller
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vhorizontalpodautoscaler-controller
+    spec:
+      containers:
+        - image: local/vhorizontalpodautoscaler-controller:v0.1.0
+          imagePullPolicy: IfNotPresent
+          name: controller
+      serviceAccountName: vhorizontalpodautoscaler-controller

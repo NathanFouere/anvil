@@ -6,7 +6,7 @@ use crate::kubernetes_api_objects::exec::{
     metric_spec::*, metric_status::*, prelude::*, time::*,
 };
 use crate::kubernetes_api_objects::spec::resource::*;
-use crate::vhpa_controller::trusted::spec_types;
+use crate::vhorizontalpodautoscaler::trusted::spec_types;
 use kube::Resource;
 use vstd::prelude::*;
 

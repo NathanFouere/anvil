@@ -5,5 +5,6 @@ nodes:
   - role: worker
   - role: worker
   - role: worker
-featureGates:
-  "StatefulSetAutoDeletePVC": true
+# https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/  : j'utilise kind 1.30 ou StatefulSetAutoDeletePVC n'est plus géré
+# featureGates:
+#  "StatefulSetAutoDeletePVC": true

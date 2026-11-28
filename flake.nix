@@ -21,6 +21,9 @@
       env = {
         # Use the Nix toolchain instead of asking rustup for one.
         VERUS_USE_RUSTUP = "0";
+        # writeShellApplication does not run pkg-config's setup hook (unlike mkShell):
+        # tell it where openssl.pc is, for openssl-sys.
+        PKG_CONFIG_PATH = "${pkgs.openssl.dev}/lib/pkgconfig";
       };
 
       # nix run .#vreplicaset
@@ -35,20 +38,39 @@
           ./tools/local-test.sh vreplicaset --build
         '';
       };
+
+      # nix run .#vreplicaset
+      vhorizontalpodautoscaler = pkgs.writeShellApplication {
+        name = "vhorizontalpodautoscaler";
+        runtimeInputs = buildTools ++ [ pkgs.patchelf pkgs.kind pkgs.kubectl ];
+        runtimeEnv = env;
+        text = ''
+          cargo verus build --release --bin vhorizontalpodautoscaler_controller -- --no-verify
+          # use patchelf to avoid nix linking issues (cf . https://antithesis.com/blog/madness/)
+          patchelf --set-interpreter /lib64/ld-linux-x86-64.so.2 target/release/vhorizontalpodautoscaler_controller
+          ./tools/local-test.sh vhorizontalpodautoscaler --build
+        '';
+      };
     in
     {
-      apps.${system}.vreplicaset = {
-        type = "app";
-        program = "${vreplicaset}/bin/vreplicaset";
+      apps.${system} = {
+        vreplicaset = {
+          type = "app";
+          program = "${vreplicaset}/bin/vreplicaset";
+        };
+        vhorizontalpodautoscaler = {
+          type = "app";
+          program = "${vhorizontalpodautoscaler}/bin/vhorizontalpodautoscaler";
+        };
       };
 
       devShells.${system}.default = pkgs.mkShell {
-        packages = [
-          verus.rust-bin
-          verus.verus
+        inherit env;
+        packages = buildTools ++ [
           pkgs.go
           pkgs.kind
           pkgs.kubectl
+          pkgs.patchelf
         ];
       };
     };

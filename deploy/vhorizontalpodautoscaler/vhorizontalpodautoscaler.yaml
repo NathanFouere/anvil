@@ -1,0 +1,18 @@
+apiVersion: anvil.dev/v1
+kind: VHorizontalPodAutoscaler
+metadata:
+  name: frontend
+spec:
+  scaleTargetRef:
+    apiVersion: anvil.dev/v1
+    kind: VReplicaSet
+    name: frontend # deploy/vreplicaset/vreplicaset.yaml
+  minReplicas: 1
+  maxReplicas: 4
+  metrics:
+    type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 50
