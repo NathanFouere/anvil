@@ -65,11 +65,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1795903837,
-        "narHash": "sha256-PlgFK05ISORLDpy7TDXz/GtXChOmtEaVYMnYlGIrbGE=",
+        "lastModified": 1796045234,
+        "narHash": "sha256-d5tIU96jNduWaLzcJcAr/u6QnX52N9ktuUpLPNW3Qoo=",
         "owner": "NathanFouere",
         "repo": "verus-flake",
-        "rev": "5202dd17a508aa87964545f46695e9d285940684",
+        "rev": "0a2ade104c90a55e3ec3b40e5ef31b1dfccd45f6",
         "type": "github"
       },
       "original": {

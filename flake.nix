@@ -67,6 +67,7 @@
       devShells.${system}.default = pkgs.mkShell {
         inherit env;
         packages = buildTools ++ [
+          verus.verus-analyzer
           pkgs.go
           pkgs.kind
           pkgs.kubectl
