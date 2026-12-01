@@ -1,6 +1,7 @@
 // Copyright 2022 VMware, Inc.
 // SPDX-License-Identifier: MIT
 use crate::kubernetes_api_objects::error::APIError;
+use crate::kubernetes_api_objects::spec::scale::ScaleView;
 use crate::kubernetes_api_objects::spec::{
     common::{Kind, ObjectRef},
     dynamic::*,
@@ -272,7 +273,7 @@ pub struct GetThenUpdateStatusResponse {
 }
 
 pub struct GetScaleResponse {
-    pub res: Result<DynamicObjectView, APIError>,
+    pub res: Result<ScaleView, APIError>,
 }
 
 }

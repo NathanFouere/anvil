@@ -53,6 +53,9 @@ impl Default for VReplicaSet {
 )]
 #[kube(group = "anvil.dev", version = "v1", kind = "VDeployment")]
 #[kube(shortname = "vd", namespaced)]
+#[kube(status = "VDeploymentStatus")]
+// cf . https://docs.rs/kube-derive/0.91.0/kube_derive/derive.CustomResource.html#kubescale--rjson
+#[kube(scale = r#"{"specReplicasPath":".spec.replicas","statusReplicasPath":".status.replicas"}"#)]
 pub struct VDeploymentSpec {
     pub replicas: Option<i32>,
     pub selector: k8s_openapi::apimachinery::pkg::apis::meta::v1::LabelSelector,
@@ -72,8 +75,16 @@ impl Default for VDeployment {
         Self {
             metadata: k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta::default(),
             spec: VDeploymentSpec::default(),
+            status: None,
         }
     }
+}
+
+// Minimal status: only what the scale subresource needs (statusReplicasPath = .status.replicas).
+// cf . https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/deployment-v1/#DeploymentStatus
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize, schemars::JsonSchema, PartialEq)]
+pub struct VDeploymentStatus {
+    pub replicas: Option<i32>,
 }
 
 #[derive(

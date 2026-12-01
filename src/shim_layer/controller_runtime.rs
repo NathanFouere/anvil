@@ -1,7 +1,7 @@
 use crate::external_shim_layer::*;
 use crate::kubernetes_api_objects::error::*;
 use crate::kubernetes_api_objects::exec::prelude::Preconditions;
-use crate::kubernetes_api_objects::exec::{api_method::*, dynamic::*, resource::*};
+use crate::kubernetes_api_objects::exec::{api_method::*, dynamic::*, resource::*, scale::*};
 use crate::kubernetes_api_objects::spec::resource::*;
 use crate::reconciler::exec::{io::*, reconciler::*};
 use crate::shim_layer::fault_injection::*;
@@ -242,6 +242,28 @@ where
                                 Ok(obj) => {
                                     kube_resp = KubeAPIResponse::GetResponse(KubeGetResponse {
                                         res: Ok(DynamicObject::from_kube(obj)),
+                                    });
+                                    info!("{} Get {} done", log_header, key);
+                                }
+                            }
+                        }
+                        KubeAPIRequest::GetScale(scale_req) => {
+                            let api = Api::<kube::api::DynamicObject>::namespaced_with(
+                                client.clone(),
+                                &scale_req.namespace,
+                                scale_req.api_resource.as_kube_ref(),
+                            );
+                            let key = scale_req.key();
+                            match api.get_scale(&scale_req.name).await {
+                                Err(err) => {
+                                    kube_resp = KubeAPIResponse::GetScaleResponse(KubeGetScaleResponse {
+                                        res: Err(kube_error_to_api_error(&err)),
+                                    });
+                                    info!("{} Get {} failed with error: {}", log_header, key, err);
+                                }
+                                Ok(obj) => {
+                                    kube_resp = KubeAPIResponse::GetScaleResponse(KubeGetScaleResponse {
+                                        res: Ok(Scale::from_kube(obj)),
                                     });
                                     info!("{} Get {} done", log_header, key);
                                 }

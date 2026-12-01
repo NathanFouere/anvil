@@ -1,16 +1,28 @@
 use crate::kubernetes_api_objects::exec::prelude::*;
+use crate::kubernetes_api_objects::exec::scale::Scale;
 use crate::kubernetes_api_objects::spec::prelude::*;
 use crate::reconciler::exec::{io::*, reconciler::*};
 use crate::reconciler::spec::io::*;
+use crate::vdeployment_controller::trusted::exec_types::VDeployment;
 use crate::vhorizontalpodautoscaler::model::reconciler as model_reconciler;
 use crate::vhorizontalpodautoscaler::trusted::{
     exec_types::*, spec_types::VHorizontalPodAutoscalerView, step::*,
 };
+use crate::vreplicaset_controller::trusted::exec_types::VReplicaSet;
 use crate::vstd_ext::{seq_lib::*, string_map::StringMap, string_view::*, vec_lib::*};
 use vstd::prelude::*;
 use vstd::seq_lib::*;
 
+fn log_info_impl(parts: &[&str]) {
+    tracing::info!("{}", parts.concat());
+}
+
 verus! {
+
+#[verifier::external_body]
+fn log_info(parts: &[&str]) {
+    log_info_impl(parts);
+}
 
 pub struct VHorizontalPodAutoscalerReconcileState {
     pub reconcile_step: VHorizontalPodAutoscalerReconcileStep,
@@ -89,23 +101,129 @@ pub fn reconcile_error(state: &VHorizontalPodAutoscalerReconcileState) -> (res: 
 }
 
 pub fn reconcile_core(
-    vd: &VHorizontalPodAutoscaler,
+    vhpa: &VHorizontalPodAutoscaler,
     resp_o: Option<Response<VoidEResp>>,
     state: VHorizontalPodAutoscalerReconcileState,
 ) -> (res: (VHorizontalPodAutoscalerReconcileState, Option<Request<VoidEReq>>))
     requires
-        vd@.well_formed(),
+        vhpa@.well_formed(),
     ensures
         (res.0@, res.1.deep_view()) == model_reconciler::reconcile_core(
-            vd@,
+            vhpa@,
             resp_o.deep_view(),
             state@,
         ),
 {
-    let state_prime = VHorizontalPodAutoscalerReconcileState {
+    let namespace = vhpa.metadata().namespace().unwrap();
+
+    // Pour "juste" compiler dans un premier temps, TODO => supprimer
+    let state_compile = VHorizontalPodAutoscalerReconcileState {
         reconcile_step: VHorizontalPodAutoscalerReconcileStep::Done,
     };
-    return (state_prime, None)
+
+    match &state.reconcile_step {
+        VHorizontalPodAutoscalerReconcileStep::Init => {
+            log_info(&["VHPA reconcile step: Init"]);
+
+            let target = vhpa.spec().scale_target_ref();
+            let namespace = vhpa.metadata().namespace().unwrap();
+
+            let target = vhpa.spec().scale_target_ref();
+            let target_name = target.name();
+            let target_kind = target.kind();
+            log_info(&["VHPA target: name=", target_name.as_str(), " kind=", target_kind.as_str(), " namespace=", namespace.as_str()]);
+            let resource_api;
+            if string_equal(&target_kind, "VDeployment") {
+                log_info(&["Its a VDeployment"]);
+                resource_api = VDeployment::api_resource();
+            } else {
+                let state_error = VHorizontalPodAutoscalerReconcileState {
+                    reconcile_step: VHorizontalPodAutoscalerReconcileStep::Error,
+                };
+                return (state_error, None);
+            }
+
+            let req = KubeAPIRequest::GetScale(KubeGetScaleRequest {
+                api_resource: resource_api,
+                name: target.name(),
+                namespace: namespace.clone(),
+            });
+
+            let state_prime = VHorizontalPodAutoscalerReconcileState {
+                reconcile_step: VHorizontalPodAutoscalerReconcileStep::AfterGettingScale,
+                ..state
+            };
+
+            return (state_prime, Some(Request::KRequest(req)))
+        },
+        VHorizontalPodAutoscalerReconcileStep::AfterGettingScale => {
+            log_info(&["VHPA reconcile step: AfterGettingScale"]);
+            if !(is_some_k_get_scale_resp!(resp_o) && extract_some_k_scale_resp_as_ref!(resp_o).is_ok()) {
+                return (error_state(state), None);
+            }
+            let scale: Scale = extract_some_k_scale_resp!(resp_o).unwrap();
+            assert(scale.deep_view() == extract_some_k_get_scale_resp_view(resp_o.deep_view()).unwrap());
+
+
+            let current_replicas = match scale.spec() {
+                Some(spec) => match spec.replicas() {
+                    Some(r) => r,
+                    _ => 0,
+                },
+                _ => {
+                    // TODO => vérifier que controlleur go fait aussi ça
+                    return (error_state(state), None);
+                },
+            };
+            let min_replicas: i32 = match vhpa.spec().min_replicas() {
+                Some(m) => m,
+                _ => 1, // 1 by default
+            };
+            let max_replicas: i32 = vhpa.spec().max_replicas();
+
+            let current_replicas_str = i32_to_string(current_replicas);
+            log_info(&["Nb Replicas=", current_replicas_str.as_str()]);
+
+            let mut desired_replicas: i32 = current_replicas;
+            let mut needs_metric_computation = true;
+            if current_replicas > max_replicas {
+                desired_replicas = max_replicas;
+                needs_metric_computation = false;
+            } else if current_replicas < min_replicas {
+                desired_replicas = min_replicas;
+                needs_metric_computation = false;
+            }
+
+            if needs_metric_computation {
+                // Ignoré
+                return (state_compile, None)
+
+            } else {
+                let state_next = VHorizontalPodAutoscalerReconcileState {
+                    reconcile_step: VHorizontalPodAutoscalerReconcileStep::Scales(desired_replicas),
+                };
+                return (state_next, None)
+            }
+        },
+        // TODO => renommmé pour faire correspondre à une machine à état
+        VHorizontalPodAutoscalerReconcileStep::Scales(diff) => {
+            log_info(&["VHPA reconcile step: Scales with diff=", diff.to_string().as_str()]);
+            let diff = *diff;
+            return (state_compile, None)
+        },
+        _ => {
+            log_info(&["VHPA reconcile step: Done/Error (unexpected in reconcile_core)"]);
+            return (state, None);
+        }
+    }
 }
 
+pub fn error_state(state: VHorizontalPodAutoscalerReconcileState) -> (state_prime: VHorizontalPodAutoscalerReconcileState)
+    ensures state_prime@ == model_reconciler::error_state(state@),
+{
+    VHorizontalPodAutoscalerReconcileState {
+        reconcile_step: VHorizontalPodAutoscalerReconcileStep::Error,
+        ..state
+    }
+}
 } // verus!

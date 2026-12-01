@@ -5,7 +5,7 @@ verus! {
 pub enum VHorizontalPodAutoscalerReconcileStep {
     Init,
     AfterGettingScale,
-    Scales(usize),
+    Scales(i32),
     Done,
     Error,
 }

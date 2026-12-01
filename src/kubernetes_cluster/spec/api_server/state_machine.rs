@@ -820,6 +820,7 @@ pub open spec fn transition_by_etcd(installed_types: InstalledTypes, msg: Messag
         APIRequest::GetThenDeleteRequest(_) => handle_get_then_delete_request_msg(msg, s),
         APIRequest::GetThenUpdateRequest(_) => handle_get_then_update_request_msg(installed_types, msg, s),
         APIRequest::GetThenUpdateStatusRequest(_) => handle_get_then_update_status_request_msg(installed_types, msg, s),
+        APIRequest::GetScaleRequest(_) => {handle_get_then_update_status_request_msg(installed_types, msg, s)} // TODO c'est faux
     }
 }
 

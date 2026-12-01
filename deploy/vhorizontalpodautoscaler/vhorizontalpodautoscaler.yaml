@@ -1,14 +1,34 @@
 apiVersion: anvil.dev/v1
+kind: VDeployment
+metadata:
+  name: pause-deployment
+  labels:
+    app: pause-demo
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: pause-demo
+  template:
+    metadata:
+      labels:
+        app: pause-demo
+    spec:
+      containers:
+      - name: pause
+        image: k8s.gcr.io/pause:3.9
+---
+apiVersion: anvil.dev/v1
 kind: VHorizontalPodAutoscaler
 metadata:
-  name: frontend
+  name: pause-hpa
 spec:
   scaleTargetRef:
     apiVersion: anvil.dev/v1
-    kind: VReplicaSet
-    name: frontend # deploy/vreplicaset/vreplicaset.yaml
-  minReplicas: 1
-  maxReplicas: 4
+    kind: VDeployment
+    name: pause-deployment
+  minReplicas: 4 # Intentionnellement plus grand que le nombre de replicas du deployment
+  maxReplicas: 6
   metrics:
     type: Resource
     resource:

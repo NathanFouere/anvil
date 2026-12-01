@@ -1,6 +1,7 @@
 // Copyright 2022 VMware, Inc.
 // SPDX-License-Identifier: MIT
 use crate::kubernetes_api_objects::error::*;
+use crate::kubernetes_api_objects::exec::scale::Scale;
 use crate::kubernetes_api_objects::exec::{
     api_resource::*, dynamic::*, owner_reference::*, preconditions::*, resource::*,
 };
@@ -503,7 +504,7 @@ impl View for KubeGetThenUpdateStatusResponse {
 // 
 // 
 pub struct KubeGetScaleResponse {
-    pub res: Result<DynamicObject, APIError>,
+    pub res: Result<Scale, APIError>,
 }
 
 impl View for KubeGetScaleResponse {
@@ -682,4 +683,13 @@ declare_kube_api_response_helper_methods!(
     GetThenUpdateStatusResponse,
     KubeGetThenUpdateStatusResponse,
     arrow_GetThenUpdateStatusResponse_0
+);
+
+declare_kube_api_response_helper_methods!(
+    is_get_scale_response,
+    as_get_scale_response_ref,
+    into_get_scale_response,
+    GetScaleResponse,
+    KubeGetScaleResponse,
+    arrow_GetScaleResponse_0
 );

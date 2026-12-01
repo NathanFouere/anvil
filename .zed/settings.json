@@ -1,8 +1,15 @@
+// cf. https://github.com/verus-lang/verus-analyzer/blob/main/README.md
+// cf. https://github.com/verus-lang/verus-analyzer/blob/main/crates/rust-analyzer/src/config.rs (option names and defaults)
 {
   "lsp": {
     "rust-analyzer": {
       "binary": {
         "path": "verus-analyzer"
+      },
+      "initialization_options": {
+        "checkOnSave": false,
+        "verus": { "verificationScope": "module" },
+        "cargo": { "verusEnable": true }
       }
     }
   }

@@ -9,6 +9,7 @@ use crate::kubernetes_api_objects::spec::resource::*;
 use crate::vhorizontalpodautoscaler::trusted::spec_types;
 use kube::Resource;
 use vstd::prelude::*;
+use crate::kubernetes_api_objects::exec::cross_version_object_reference::*;
 
 verus! {
 
@@ -94,6 +95,14 @@ impl VHorizontalPodAutoscaler {
 }
 
 impl VHorizontalPodAutoscalerSpec {
+    #[verifier(external_body)]
+    pub fn scale_target_ref(&self) -> (scale_target_ref: CrossVersionObjectReference)
+        ensures
+            scale_target_ref@ == self@.scale_target_ref,
+    {
+        CrossVersionObjectReference::from_kube(self.inner.scale_target_ref.clone())
+    }
+
     #[verifier(external_body)]
     pub fn behavior(&self) -> (behavior: Option<HorizontalPodAutoscalerBehavior>)
         ensures

@@ -4769,11 +4769,23 @@ spec:
             - selector
             - template
             type: object
+          status:
+            nullable: true
+            properties:
+              replicas:
+                format: int32
+                nullable: true
+                type: integer
+            type: object
         required:
         - spec
         title: VDeployment
         type: object
     served: true
     storage: true
-    subresources: {}
+    subresources:
+      scale:
+        specReplicasPath: .spec.replicas
+        statusReplicasPath: .status.replicas
+      status: {}
 

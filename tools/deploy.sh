@@ -33,6 +33,8 @@ if [ "$app" == "vdeployment" ]; then
     kind load docker-image local/vreplicaset-controller:v0.1.0 --name $cluster_name
 elif [ "$app" == "rabbitmq" ]; then
     kind load docker-image local/vstatefulset-controller:v0.1.0 --name $cluster_name
+elif [ "$app" == "vhorizontalpodautoscaler" ]; then
+    kind load docker-image local/vdeployment-controller:v0.1.0 --name $cluster_name
 fi
 
 # admission controller has a different deployment process

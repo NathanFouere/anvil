@@ -376,9 +376,9 @@ fn has_vrs_prefix(name: &String) -> (res: bool)
     return res;
 }
 
-fn pod_generate_name(vrs: &VReplicaSet) -> (name: String) 
+fn pod_generate_name(vrs: &VReplicaSet) -> (name: String)
     requires vrs@.well_formed(),
-    ensures name@ == model_reconciler::pod_generate_name(vrs@) 
+    ensures name@ == model_reconciler::pod_generate_name(vrs@)
 {
     let prefix = "vreplicaset".to_string().concat("-");
     prefix.concat(vrs.metadata().name().unwrap().concat("-").as_str())

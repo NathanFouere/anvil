@@ -1,6 +1,5 @@
 use crate::kubernetes_api_objects::{
-    error::{UnmarshalError, APIError},
-    spec::{api_method::*, resource::*, prelude::*},
+    error::{APIError, UnmarshalError}, spec::{api_method::*, prelude::*, resource::*, scale::ScaleView},
 };
 use vstd::prelude::*;
 
@@ -143,6 +142,11 @@ pub open spec fn extract_some_k_get_then_delete_resp_view(resp_o: DefaultResp) -
 #[verifier(inline)]
 pub open spec fn extract_some_k_get_then_update_status_resp_view(resp_o: DefaultResp) -> Result<DynamicObjectView, APIError> {
     resp_o->0->KResponse_0->GetThenUpdateStatusResponse_0.res
+}
+
+#[verifier(inline)]
+pub open spec fn extract_some_k_get_scale_resp_view(resp_o: DefaultResp) -> Result<ScaleView, APIError> {
+    resp_o->0->KResponse_0->GetScaleResponse_0.res
 }
 
 }

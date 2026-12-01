@@ -508,6 +508,9 @@ ensures
                     assert(s_prime.resources() == s.resources());
                     assert(s.resources().contains_key(resource_key) ==> s_prime.resources().contains_key(resource_key));
                 },
+                APIRequest::GetScaleRequest(_) => {
+                    
+                }, // TODO c'est faux
                 APIRequest::CreateRequest(req) => {
                     if id == controller_id {
                         // rmq_guarantee_create_req: req.obj.metadata.name is Some.

@@ -71,4 +71,11 @@ pub open spec fn reconcile_core(
     (state_prime, None)
 }
 
+pub open spec fn error_state(state: VHorizontalPodAutoscalerReconcileState) -> (state_prime: VHorizontalPodAutoscalerReconcileState)
+{
+    VHorizontalPodAutoscalerReconcileState {
+        reconcile_step: VHorizontalPodAutoscalerReconcileStepView::Error,
+        ..state
+    }
+}
 } // verus!
