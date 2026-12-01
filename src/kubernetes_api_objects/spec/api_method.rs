@@ -29,6 +29,19 @@ pub enum APIRequest {
     GetThenDeleteRequest(GetThenDeleteRequest),
     GetThenUpdateRequest(GetThenUpdateRequest),
     GetThenUpdateStatusRequest(GetThenUpdateStatusRequest),
+    GetScaleRequest(GetScaleRequest)
+}
+
+// GetScaleRequest gets a scale subresource
+
+pub struct GetScaleRequest {
+    pub key: ObjectRef,
+}
+
+impl GetScaleRequest {
+    pub open spec fn key(self) -> ObjectRef {
+        self.key
+    }
 }
 
 // GetRequest gets an object with the key (kind, name and namespace).
@@ -203,6 +216,7 @@ pub enum APIResponse {
     GetThenDeleteResponse(GetThenDeleteResponse),
     GetThenUpdateResponse(GetThenUpdateResponse),
     GetThenUpdateStatusResponse(GetThenUpdateStatusResponse),
+    GetScaleResponse(GetScaleResponse),
 }
 
 // GetResponse has the object returned by GetRequest.
@@ -254,6 +268,10 @@ pub struct GetThenDeleteResponse {
 }
 
 pub struct GetThenUpdateStatusResponse {
+    pub res: Result<DynamicObjectView, APIError>,
+}
+
+pub struct GetScaleResponse {
     pub res: Result<DynamicObjectView, APIError>,
 }
 

@@ -32,6 +32,7 @@ pub enum KubeAPIRequest {
     GetThenDeleteRequest(KubeGetThenDeleteRequest),
     GetThenUpdateRequest(KubeGetThenUpdateRequest),
     GetThenUpdateStatusRequest(KubeGetThenUpdateStatusRequest),
+    GetScale(KubeGetScaleRequest), // https://docs.rs/kube/latest/kube/struct.Api.html
 }
 
 // KubeGetRequest has the name as the parameter of Api.get(), and namespace to instantiate an Api.
@@ -324,6 +325,7 @@ impl View for KubeAPIRequest {
             KubeAPIRequest::GetThenDeleteRequest(req) => APIRequest::GetThenDeleteRequest(req@),
             KubeAPIRequest::GetThenUpdateRequest(req) => APIRequest::GetThenUpdateRequest(req@),
             KubeAPIRequest::GetThenUpdateStatusRequest(req) => APIRequest::GetThenUpdateStatusRequest(req@),
+            KubeAPIRequest::GetScale(req) => APIRequest::GetScaleRequest(req@),
         }
     }
 }
@@ -350,6 +352,7 @@ pub enum KubeAPIResponse {
     GetThenDeleteResponse(KubeGetThenDeleteResponse),
     GetThenUpdateResponse(KubeGetThenUpdateResponse),
     GetThenUpdateStatusResponse(KubeGetThenUpdateStatusResponse),
+    GetScaleResponse(KubeGetScaleResponse),
 }
 
 // KubeGetResponse has the object returned by KubeGetRequest.
@@ -496,6 +499,23 @@ impl View for KubeGetThenUpdateStatusResponse {
     }
 }
 
+// KubeGetScaleResponse 
+// 
+// 
+pub struct KubeGetScaleResponse {
+    pub res: Result<DynamicObject, APIError>,
+}
+
+impl View for KubeGetScaleResponse {
+    type V = GetScaleResponse;
+    open spec fn view(&self) -> GetScaleResponse {
+        match self.res {
+            Ok(o) => GetScaleResponse { res: Ok(o@) },
+            Err(e) => GetScaleResponse { res: Err(e) },
+        }
+    }
+}
+
 impl View for KubeAPIResponse {
     type V = APIResponse;
     open spec fn view(&self) -> APIResponse {
@@ -509,6 +529,35 @@ impl View for KubeAPIResponse {
             KubeAPIResponse::GetThenDeleteResponse(resp) => APIResponse::GetThenDeleteResponse(resp@),
             KubeAPIResponse::GetThenUpdateResponse(resp) => APIResponse::GetThenUpdateResponse(resp@),
             KubeAPIResponse::GetThenUpdateStatusResponse(resp) => APIResponse::GetThenUpdateStatusResponse(resp@),
+            KubeAPIResponse::GetScaleResponse(resp) => APIResponse::GetScaleResponse(resp@),
+        }
+    }
+}
+
+// cf. https://docs.rs/kube/latest/kube/struct.Api.html#method.get_scale
+
+pub struct KubeGetScaleRequest {
+    pub api_resource: ApiResource,
+    pub name: String,
+    pub namespace: String,
+}
+
+impl KubeGetScaleRequest {
+    #[verifier(external)]
+    pub fn key(&self) -> std::string::String {
+        format!("{}/{}/{}", self.api_resource.as_kube_ref().kind, self.namespace, self.name)
+    }
+}
+
+impl View for KubeGetScaleRequest {
+    type V = GetScaleRequest;
+    open spec fn view(&self) -> GetScaleRequest {
+        GetScaleRequest {
+            key: ObjectRef {
+                kind: self.api_resource@.kind,
+                name: self.name@,
+                namespace: self.namespace@,
+            },
         }
     }
 }

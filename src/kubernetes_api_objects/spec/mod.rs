@@ -45,3 +45,6 @@ pub mod horizontal_pod_autoscaler_condition;
 pub mod metric_value_status;
 pub mod resource_metric_status;
 pub mod metric_status;
+pub mod scale;
+pub mod scale_spec;
+pub mod scale_status;
