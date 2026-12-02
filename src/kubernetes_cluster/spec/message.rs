@@ -76,7 +76,8 @@ pub open spec fn is_ok_resp(resp: APIResponse) -> bool {
         APIResponse::GetThenDeleteResponse(resp) => resp.res is Ok,
         APIResponse::GetThenUpdateResponse(resp) => resp.res is Ok,
         APIResponse::GetThenUpdateStatusResponse(resp) => resp.res is Ok,
-        APIResponse::GetScaleResponse(resp) => resp.res is Ok // TODO
+        APIResponse::GetScaleResponse(resp) => resp.res is Ok, // TODO
+        APIResponse::UpdateScaleResponse(resp) => resp.res is Ok,
     }
 }
 
@@ -114,6 +115,7 @@ pub open spec fn resp_msg_matches_req_msg(resp_msg: Message, req_msg: Message) -
             APIResponse::GetThenUpdateResponse(_) => req_msg.content->APIRequest_0 is GetThenUpdateRequest,
             APIResponse::GetThenUpdateStatusResponse(_) => req_msg.content->APIRequest_0 is GetThenUpdateStatusRequest,
             APIResponse::GetScaleResponse(_) => req_msg.content->APIRequest_0 is GetScaleRequest, // TODO c'est faux
+            APIResponse::UpdateScaleResponse(_) => req_msg.content->APIRequest_0 is UpdateScaleRequest,
         }
     }
     ||| {
@@ -139,6 +141,7 @@ pub open spec fn form_matched_err_resp_msg(req_msg: Message, err: APIError) -> M
         APIRequest::GetThenUpdateRequest(_) => form_get_then_update_resp_msg(req_msg, GetThenUpdateResponse{res: Err(err)}),
         APIRequest::GetThenUpdateStatusRequest(_) => form_get_then_update_status_resp_msg(req_msg, GetThenUpdateStatusResponse{res: Err(err)}),
         APIRequest::GetScaleRequest(_) => {form_get_then_update_status_resp_msg(req_msg, GetThenUpdateStatusResponse{res: Err(err)})} // TODO c'est faux
+        APIRequest::UpdateScaleRequest(_) => {form_get_then_update_status_resp_msg(req_msg, GetThenUpdateStatusResponse{res: Err(err)})} // TODO c'est faux
     }
 }
 

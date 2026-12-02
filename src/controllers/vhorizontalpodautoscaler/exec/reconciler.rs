@@ -1,5 +1,7 @@
+use crate::kubernetes_api_objects::exec::api_resource::ApiResource;
 use crate::kubernetes_api_objects::exec::prelude::*;
 use crate::kubernetes_api_objects::exec::scale::Scale;
+use crate::kubernetes_api_objects::exec::scale_spec::ScaleSpec;
 use crate::kubernetes_api_objects::spec::prelude::*;
 use crate::reconciler::exec::{io::*, reconciler::*};
 use crate::reconciler::spec::io::*;
@@ -26,6 +28,8 @@ fn log_info(parts: &[&str]) {
 
 pub struct VHorizontalPodAutoscalerReconcileState {
     pub reconcile_step: VHorizontalPodAutoscalerReconcileStep,
+    pub scale: Option<Scale>,
+    pub scaled_resource_api: Option<ApiResource>
 }
 
 impl View for VHorizontalPodAutoscalerReconcileState {
@@ -77,6 +81,8 @@ pub fn reconcile_init_state() -> (state: VHorizontalPodAutoscalerReconcileState)
 {
     VHorizontalPodAutoscalerReconcileState {
         reconcile_step: VHorizontalPodAutoscalerReconcileStep::Init,
+        scale: None,
+        scaled_resource_api: None,
     }
 }
 
@@ -119,6 +125,8 @@ pub fn reconcile_core(
     // Pour "juste" compiler dans un premier temps, TODO => supprimer
     let state_compile = VHorizontalPodAutoscalerReconcileState {
         reconcile_step: VHorizontalPodAutoscalerReconcileStep::Done,
+        scale: None,
+        scaled_resource_api: None,
     };
 
     match &state.reconcile_step {
@@ -128,7 +136,7 @@ pub fn reconcile_core(
             let target = vhpa.spec().scale_target_ref();
             let namespace = vhpa.metadata().namespace().unwrap();
 
-            let target = vhpa.spec().scale_target_ref();
+            let target: crate::kubernetes_api_objects::exec::cross_version_object_reference::CrossVersionObjectReference = vhpa.spec().scale_target_ref();
             let target_name = target.name();
             let target_kind = target.kind();
             log_info(&["VHPA target: name=", target_name.as_str(), " kind=", target_kind.as_str(), " namespace=", namespace.as_str()]);
@@ -139,18 +147,21 @@ pub fn reconcile_core(
             } else {
                 let state_error = VHorizontalPodAutoscalerReconcileState {
                     reconcile_step: VHorizontalPodAutoscalerReconcileStep::Error,
+                    scale: None,
+                    scaled_resource_api: None,
                 };
                 return (state_error, None);
             }
 
             let req = KubeAPIRequest::GetScale(KubeGetScaleRequest {
-                api_resource: resource_api,
+                api_resource: resource_api.clone(),
                 name: target.name(),
                 namespace: namespace.clone(),
             });
 
             let state_prime = VHorizontalPodAutoscalerReconcileState {
                 reconcile_step: VHorizontalPodAutoscalerReconcileStep::AfterGettingScale,
+                scaled_resource_api: Some(resource_api),
                 ..state
             };
 
@@ -163,7 +174,6 @@ pub fn reconcile_core(
             }
             let scale: Scale = extract_some_k_scale_resp!(resp_o).unwrap();
             assert(scale.deep_view() == extract_some_k_get_scale_resp_view(resp_o.deep_view()).unwrap());
-
 
             let current_replicas = match scale.spec() {
                 Some(spec) => match spec.replicas() {
@@ -195,21 +205,71 @@ pub fn reconcile_core(
             }
 
             if needs_metric_computation {
-                // Ignoré
+                // TODO, pour le moemnt ignoré
                 return (state_compile, None)
-
             } else {
                 let state_next = VHorizontalPodAutoscalerReconcileState {
                     reconcile_step: VHorizontalPodAutoscalerReconcileStep::Scales(desired_replicas),
+                    scale: Some(scale),
+                    ..state
                 };
                 return (state_next, None)
             }
         },
         // TODO => renommmé pour faire correspondre à une machine à état
+        // TODO => renommé diff en desired replicas
         VHorizontalPodAutoscalerReconcileStep::Scales(diff) => {
             log_info(&["VHPA reconcile step: Scales with diff=", diff.to_string().as_str()]);
             let diff = *diff;
-            return (state_compile, None)
+            let target = vhpa.spec().scale_target_ref();
+            let namespace = vhpa.metadata().namespace().unwrap();
+
+            match state.scale {
+                Some(ref scale) => {
+                    let mut new_scale = scale.clone();
+                    let mut new_spec = match new_scale.spec() {
+                        Some(spec) => spec,
+                        _ => ScaleSpec::default(),
+                    };
+                    new_spec.set_replicas(diff);
+                    new_scale.set_spec(new_spec);
+                    match state.scaled_resource_api {
+                        Some(ref scaled_resource_api) => {
+
+
+                            let req = KubeAPIRequest::UpdateScale(KubeUpdateScaleRequest {
+                                api_resource: scaled_resource_api.clone(),
+                                name: target.name(),
+                                namespace: namespace.clone(),
+                                scale: new_scale,
+                            });
+        
+                            let state_prime = VHorizontalPodAutoscalerReconcileState {
+                                reconcile_step: VHorizontalPodAutoscalerReconcileStep::Done,
+                                ..state
+                            };
+                            log_info(&["Sent update scale request"]);
+
+                            // TODO => voir comment gérer retry (voir vdeployment)
+                            return (state_prime, Some(Request::KRequest(req)));
+                        }
+                        _ => {
+                            let state_error = VHorizontalPodAutoscalerReconcileState {
+                                reconcile_step: VHorizontalPodAutoscalerReconcileStep::Error,
+                                ..state
+                            };
+                            return (state_error, None);   
+                        }
+                    }
+                }
+                _ => {
+                    let state_error = VHorizontalPodAutoscalerReconcileState {
+                        reconcile_step: VHorizontalPodAutoscalerReconcileStep::Error,
+                        ..state
+                    };
+                    return (state_error, None);
+                }
+            }
         },
         _ => {
             log_info(&["VHPA reconcile step: Done/Error (unexpected in reconcile_core)"]);

@@ -30,7 +30,8 @@ pub enum APIRequest {
     GetThenDeleteRequest(GetThenDeleteRequest),
     GetThenUpdateRequest(GetThenUpdateRequest),
     GetThenUpdateStatusRequest(GetThenUpdateStatusRequest),
-    GetScaleRequest(GetScaleRequest)
+    GetScaleRequest(GetScaleRequest),
+    UpdateScaleRequest(UpdateScaleRequest),
 }
 
 // GetScaleRequest gets a scale subresource
@@ -113,6 +114,7 @@ impl UpdateRequest {
         }
     }
 }
+
 
 // UpdateStatusRequest replaces the status of the existing obj with a new one.
 
@@ -218,6 +220,7 @@ pub enum APIResponse {
     GetThenUpdateResponse(GetThenUpdateResponse),
     GetThenUpdateStatusResponse(GetThenUpdateStatusResponse),
     GetScaleResponse(GetScaleResponse),
+    UpdateScaleResponse(UpdateScaleResponse),
 }
 
 // GetResponse has the object returned by GetRequest.
@@ -273,6 +276,31 @@ pub struct GetThenUpdateStatusResponse {
 }
 
 pub struct GetScaleResponse {
+    pub res: Result<ScaleView, APIError>,
+}
+
+// UpdateScaleRequest replaces the scale subresource (i.e., spec.replicas) of the object identified by key().
+// Unlike UpdateRequest, the kind of the target cannot be read from the sent object (scale is a Scale,
+// not the target), so it is stored explicitly.
+// TODO voir si besoin kind ça me parait louche
+pub struct UpdateScaleRequest {
+    pub kind: Kind,
+    pub namespace: StringView,
+    pub name: StringView,
+    pub scale: ScaleView,
+}
+
+impl UpdateScaleRequest {
+    pub open spec fn key(self) -> ObjectRef {
+        ObjectRef {
+            kind: self.kind,
+            namespace: self.namespace,
+            name: self.name,
+        }
+    }
+}
+
+pub struct UpdateScaleResponse {
     pub res: Result<ScaleView, APIError>,
 }
 

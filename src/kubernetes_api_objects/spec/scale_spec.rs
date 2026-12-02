@@ -15,6 +15,13 @@ impl ScaleSpecView {
             replicas: None,
         }
     }
+
+    pub open spec fn with_replicas(self, replicas: int) -> ScaleSpecView {
+        ScaleSpecView {
+            replicas: Some(replicas),
+            ..self
+        }
+    }
 }
 
 }

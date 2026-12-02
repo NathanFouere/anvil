@@ -509,7 +509,10 @@ ensures
                     assert(s.resources().contains_key(resource_key) ==> s_prime.resources().contains_key(resource_key));
                 },
                 APIRequest::GetScaleRequest(_) => {
-                    
+
+                }, // TODO c'est faux
+                APIRequest::UpdateScaleRequest(_) => {
+
                 }, // TODO c'est faux
                 APIRequest::CreateRequest(req) => {
                     if id == controller_id {

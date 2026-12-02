@@ -43,6 +43,13 @@ impl Scale {
             None => None,
         }
     }
+
+    #[verifier(external_body)]
+    pub fn set_spec(&mut self, spec: ScaleSpec)
+        ensures final(self)@ == old(self)@.with_spec(spec@),
+    {
+        self.inner.spec = Some(spec.into_kube());
+    }
 }
 
 }

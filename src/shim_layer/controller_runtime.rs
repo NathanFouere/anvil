@@ -360,6 +360,36 @@ where
                                 }
                             }
                         }
+                        KubeAPIRequest::UpdateScale(update_req) => {
+                            check_fault_timing = true;
+                            let api = Api::<kube::api::DynamicObject>::namespaced_with(
+                                client.clone(),
+                                &update_req.namespace,
+                                update_req.api_resource.as_kube_ref(),
+                            );
+                            let pp = PostParams::default();
+                            let key = update_req.key();
+                            let obj_to_update = update_req.scale.into_kube();
+                            match api.replace_scale(&update_req.name, &pp, k8s_openapi::serde_json::to_vec(&obj_to_update).unwrap()).await {
+                                Err(err) => {
+                                    kube_resp =
+                                        KubeAPIResponse::UpdateScaleResponse(KubeUpdateScaleResponse {
+                                            res: Err(kube_error_to_api_error(&err)),
+                                        });
+                                    info!(
+                                        "{} Update {} failed with error: {}",
+                                        log_header, key, err
+                                    );
+                                }
+                                Ok(obj) => {
+                                    kube_resp =
+                                        KubeAPIResponse::UpdateScaleResponse(KubeUpdateScaleResponse {
+                                            res: Ok(Scale::from_kube(obj)),
+                                        });
+                                    info!("{} Update Scale {} done", log_header, key);
+                                }
+                            }
+                        }
                         KubeAPIRequest::UpdateRequest(update_req) => {
                             check_fault_timing = true;
                             let api = Api::<kube::api::DynamicObject>::namespaced_with(

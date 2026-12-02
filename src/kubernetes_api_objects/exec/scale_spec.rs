@@ -23,6 +23,13 @@ impl ScaleSpec {
     {
         self.inner.replicas
     }
+
+    #[verifier(external_body)]
+    pub fn set_replicas(&mut self, replicas: i32)
+        ensures final(self)@ == old(self)@.with_replicas(replicas as int),
+    {
+        self.inner.replicas = Some(replicas)
+    }
 }
 
 }

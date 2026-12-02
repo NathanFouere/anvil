@@ -33,7 +33,8 @@ pub enum KubeAPIRequest {
     GetThenDeleteRequest(KubeGetThenDeleteRequest),
     GetThenUpdateRequest(KubeGetThenUpdateRequest),
     GetThenUpdateStatusRequest(KubeGetThenUpdateStatusRequest),
-    GetScale(KubeGetScaleRequest), // https://docs.rs/kube/latest/kube/struct.Api.html
+    GetScale(KubeGetScaleRequest),
+    UpdateScale(KubeUpdateScaleRequest),
 }
 
 // KubeGetRequest has the name as the parameter of Api.get(), and namespace to instantiate an Api.
@@ -327,6 +328,7 @@ impl View for KubeAPIRequest {
             KubeAPIRequest::GetThenUpdateRequest(req) => APIRequest::GetThenUpdateRequest(req@),
             KubeAPIRequest::GetThenUpdateStatusRequest(req) => APIRequest::GetThenUpdateStatusRequest(req@),
             KubeAPIRequest::GetScale(req) => APIRequest::GetScaleRequest(req@),
+            KubeAPIRequest::UpdateScale(req) => APIRequest::UpdateScaleRequest(req@),
         }
     }
 }
@@ -354,6 +356,7 @@ pub enum KubeAPIResponse {
     GetThenUpdateResponse(KubeGetThenUpdateResponse),
     GetThenUpdateStatusResponse(KubeGetThenUpdateStatusResponse),
     GetScaleResponse(KubeGetScaleResponse),
+    UpdateScaleResponse(KubeUpdateScaleResponse),
 }
 
 // KubeGetResponse has the object returned by KubeGetRequest.
@@ -500,9 +503,7 @@ impl View for KubeGetThenUpdateStatusResponse {
     }
 }
 
-// KubeGetScaleResponse 
-// 
-// 
+// KubeGetScaleResponse
 pub struct KubeGetScaleResponse {
     pub res: Result<Scale, APIError>,
 }
@@ -531,6 +532,53 @@ impl View for KubeAPIResponse {
             KubeAPIResponse::GetThenUpdateResponse(resp) => APIResponse::GetThenUpdateResponse(resp@),
             KubeAPIResponse::GetThenUpdateStatusResponse(resp) => APIResponse::GetThenUpdateStatusResponse(resp@),
             KubeAPIResponse::GetScaleResponse(resp) => APIResponse::GetScaleResponse(resp@),
+            KubeAPIResponse::UpdateScaleResponse(resp) => APIResponse::UpdateScaleResponse(resp@),
+        }
+    }
+}
+
+
+// cf. https://docs.rs/kube/latest/kube/struct.Api.html#method.replace_scale
+// replace_scale dans kube-rs remplace le Update de "ScaleInterface" coté go
+
+pub struct KubeUpdateScaleRequest {
+    pub api_resource: ApiResource,
+    pub name: String,
+    pub namespace: String,
+    pub scale: Scale,
+}
+
+impl KubeUpdateScaleRequest {
+    #[verifier(external)]
+    pub fn key(&self) -> std::string::String {
+        format!("{}/{}/{}", self.api_resource.as_kube_ref().kind, self.namespace, self.name)
+    }
+}
+
+impl View for KubeUpdateScaleRequest {
+    type V = UpdateScaleRequest;
+    open spec fn view(&self) -> UpdateScaleRequest {
+        UpdateScaleRequest {
+            kind: self.api_resource@.kind,
+            namespace: self.namespace@,
+            name: self.name@,
+            scale: self.scale@,
+        }
+    }
+}
+
+// KubeUpdateScaleResponse
+
+pub struct KubeUpdateScaleResponse {
+    pub res: Result<Scale, APIError>,
+}
+
+impl View for KubeUpdateScaleResponse {
+    type V = UpdateScaleResponse;
+    open spec fn view(&self) -> UpdateScaleResponse {
+        match self.res {
+            Ok(o) => UpdateScaleResponse { res: Ok(o@) },
+            Err(e) => UpdateScaleResponse { res: Err(e) },
         }
     }
 }
@@ -692,4 +740,13 @@ declare_kube_api_response_helper_methods!(
     GetScaleResponse,
     KubeGetScaleResponse,
     arrow_GetScaleResponse_0
+);
+
+declare_kube_api_response_helper_methods!(
+    is_update_scale_response,
+    as_update_scale_response_ref,
+    into_update_scale_response,
+    UpdateScaleResponse,
+    KubeUpdateScaleResponse,
+    arrow_UpdateScaleResponse_0
 );

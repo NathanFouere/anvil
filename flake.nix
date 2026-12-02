@@ -45,8 +45,13 @@
         runtimeInputs = buildTools ++ [ pkgs.patchelf pkgs.kind pkgs.kubectl ];
         runtimeEnv = env;
         text = ''
+          # Marche mais crade, ici on se base sur le cache de cargo car le build est relancé dans local-test.sh sans modif
+          cargo verus build --release --bin vreplicaset_controller -- --no-verify
+          cargo verus build --release --bin vdeployment_controller -- --no-verify
           cargo verus build --release --bin vhorizontalpodautoscaler_controller -- --no-verify
           # use patchelf to avoid nix linking issues (cf . https://antithesis.com/blog/madness/)
+          patchelf --set-interpreter /lib64/ld-linux-x86-64.so.2 target/release/vreplicaset_controller
+          patchelf --set-interpreter /lib64/ld-linux-x86-64.so.2 target/release/vdeployment_controller
           patchelf --set-interpreter /lib64/ld-linux-x86-64.so.2 target/release/vhorizontalpodautoscaler_controller
           ./tools/local-test.sh vhorizontalpodautoscaler --build
         '';

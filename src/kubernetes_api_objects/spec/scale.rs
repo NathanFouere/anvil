@@ -22,6 +22,13 @@ impl ScaleView {
             status: None,
         }
     }
+
+    pub open spec fn with_spec(self, spec: ScaleSpecView) -> ScaleView {
+        ScaleView {
+            spec: Some(spec),
+            ..self
+        }
+    }
 }
 
 }
