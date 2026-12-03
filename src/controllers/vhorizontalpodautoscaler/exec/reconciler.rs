@@ -221,7 +221,6 @@ pub fn reconcile_core(
                 return (state_next, None)
             }
         },
-        // TODO => renommmé pour faire correspondre à une machine à état
         // TODO => renommé diff en desired replicas
         VHorizontalPodAutoscalerReconcileStep::AfterComputingDesiredReplicas(diff) => {
             log_info(&["VHPA reconcile step: Scales with diff=", diff.to_string().as_str()]);
@@ -249,6 +248,7 @@ pub fn reconcile_core(
 
                             let state_prime = VHorizontalPodAutoscalerReconcileState {
                                 reconcile_step: VHorizontalPodAutoscalerReconcileStep::AfterAttemptingRetry(diff),
+                                nb_retry: state.nb_retry + 1,
                                 ..state
                             };
                             log_info(&["Sent update scale request"]);
@@ -313,14 +313,10 @@ pub fn reconcile_core(
             if !(is_some_k_get_scale_resp!(resp_o) && extract_some_k_scale_resp_as_ref!(resp_o).is_ok()) {
                 return (error_state(state), None);
             }
-            if state.nb_retry >= 4 {
-                return (error_state(state), None);
-            }
             let fresh_scale: Scale = extract_some_k_scale_resp!(resp_o).unwrap();
             let state_prime = VHorizontalPodAutoscalerReconcileState {
                 reconcile_step: VHorizontalPodAutoscalerReconcileStep::AfterComputingDesiredReplicas(desired_replicas),
                 scale: Some(fresh_scale),
-                nb_retry: state.nb_retry + 1,
                 ..state
             };
             return (state_prime, None);
