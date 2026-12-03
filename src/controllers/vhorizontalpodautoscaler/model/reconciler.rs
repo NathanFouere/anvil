@@ -1,6 +1,10 @@
 use crate::kubernetes_api_objects::spec::prelude::*;
+use crate::kubernetes_api_objects::spec::scale::ScaleView;
 use crate::reconciler::spec::{io::*, reconciler::*};
+use crate::crds::VReplicaSet;
+use crate::vdeployment_controller::trusted::spec_types::VDeploymentView;
 use crate::vhorizontalpodautoscaler::trusted::{spec_types::*, step::*};
+use crate::vreplicaset_controller::trusted::spec_types::VReplicaSetView;
 use vstd::prelude::*;
 
 verus! {
@@ -9,6 +13,9 @@ pub struct VHorizontalPodAutoscalerReconciler {}
 
 pub struct VHorizontalPodAutoscalerReconcileState {
     pub reconcile_step: VHorizontalPodAutoscalerReconcileStepView,
+    pub scale: Option<ScaleView>,
+    pub scaled_kind: Option<Kind>,
+    pub nb_retry: nat,
 }
 
 impl Reconciler<
@@ -41,6 +48,9 @@ impl Reconciler<
 pub open spec fn reconcile_init_state() -> VHorizontalPodAutoscalerReconcileState {
     VHorizontalPodAutoscalerReconcileState {
         reconcile_step: VHorizontalPodAutoscalerReconcileStepView::Init,
+        scale: None,
+        scaled_kind: None,
+        nb_retry: 0,
     }
 }
 
@@ -92,9 +102,34 @@ pub open spec fn handle_init(
     resp_o: Option<ResponseView<VoidERespView>>,
     state: VHorizontalPodAutoscalerReconcileState,
 ) -> (VHorizontalPodAutoscalerReconcileState, Option<RequestView<VoidEReqView>>) {
-    // TODO : résoudre scale_target_ref (VDeployment / VReplicaSet), sinon error_state
-    // TODO : envoyer GetScale et passer à AfterGettingScale
-    (temporary_state(state), None)
+    let target = vhpa.spec.scale_target_ref;
+    let namespace = vhpa.metadata.namespace.unwrap();
+
+    let target_kind_o: Option<Kind> =
+        if target.kind == "VDeployment"@ { Some(VDeploymentView::kind()) }
+        else if target.kind == "VReplicaSet"@ { Some(VReplicaSetView::kind()) }
+        else { None };
+
+    match target_kind_o {
+        Some(target_kind) => {
+            let req = APIRequest::GetScaleRequest(GetScaleRequest {
+                key: ObjectRef { kind: target_kind, name: target.name, namespace },
+            });
+            let state_prime = VHorizontalPodAutoscalerReconcileState {
+                reconcile_step: VHorizontalPodAutoscalerReconcileStepView::AfterGettingScale,
+                scaled_kind: Some(target_kind),
+                ..state
+            };
+            (state_prime, Some(RequestView::KRequest(req)))
+        },
+        _ => {
+            let state_prime = VHorizontalPodAutoscalerReconcileState {
+                reconcile_step: VHorizontalPodAutoscalerReconcileStepView::Error,
+                ..state
+            };
+            (state_prime, None)
+        }
+    }
 }
 
 pub open spec fn handle_after_getting_scale(

@@ -30,7 +30,7 @@ impl Scale {
     {
         match &self.inner.spec {
             Some(s) => Some(ScaleSpec::from_kube(s.clone())),
-            None => None,
+            _ => None,
         }
     }
 
@@ -40,7 +40,7 @@ impl Scale {
     {
         match &self.inner.status {
             Some(s) => Some(ScaleStatus::from_kube(s.clone())),
-            None => None,
+            _ => None,
         }
     }
 

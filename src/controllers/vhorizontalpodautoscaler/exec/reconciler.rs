@@ -40,6 +40,15 @@ impl View for VHorizontalPodAutoscalerReconcileState {
     open spec fn view(&self) -> model_reconciler::VHorizontalPodAutoscalerReconcileState {
         model_reconciler::VHorizontalPodAutoscalerReconcileState {
             reconcile_step: self.reconcile_step@,
+            nb_retry: self.nb_retry@ as nat,
+            scaled_kind: match self.scaled_resource_api {
+                Some(api_resource) => Some(api_resource@.kind),
+                _ => None,
+            },
+            scale: match self.scale {
+                Some(scale) => Some(scale@),
+                _ => None,
+            },
         }
     }
 }
@@ -165,42 +174,35 @@ pub fn handle_init(
 
     let target = vhpa.spec().scale_target_ref();
     let namespace = vhpa.metadata().namespace().unwrap();
-
-    let target: crate::kubernetes_api_objects::exec::cross_version_object_reference::CrossVersionObjectReference = vhpa.spec().scale_target_ref();
-    let target_name = target.name();
     let target_kind = target.kind();
-    log_info(&["VHPA target: name=", target_name.as_str(), " kind=", target_kind.as_str(), " namespace=", namespace.as_str()]);
-    let resource_api;
-    if string_equal(&target_kind, "VDeployment") {
-        log_info(&["Its a VDeployment"]);
-        resource_api = VDeployment::api_resource();
-    } else if string_equal(&target_kind, "VReplicaSet")  {
-        log_info(&["Its a VReplicaSet"]);
-        resource_api = VReplicaSet::api_resource();
+
+    let resource_api_o: Option<ApiResource> =
+        if string_equal(&target_kind, "VDeployment") { Some(VDeployment::api_resource()) }
+        else if string_equal(&target_kind, "VReplicaSet") { Some(VReplicaSet::api_resource()) }
+        else { None };
+
+    match resource_api_o {
+        Some(resource_api) => {
+            let req = KubeAPIRequest::GetScale(KubeGetScaleRequest {
+                api_resource: resource_api.clone(),
+                name: target.name(),
+                namespace: namespace,
+            });
+            let state_prime = VHorizontalPodAutoscalerReconcileState {
+                reconcile_step: VHorizontalPodAutoscalerReconcileStep::AfterGettingScale,
+                scaled_resource_api: Some(resource_api),
+                ..state
+            };
+            (state_prime, Some(Request::KRequest(req)))
+        },
+        _ => {
+            let state_prime = VHorizontalPodAutoscalerReconcileState {
+                reconcile_step: VHorizontalPodAutoscalerReconcileStep::Error,
+                ..state
+            };
+            (state_prime, None)
+        },
     }
-    else {
-        let state_error = VHorizontalPodAutoscalerReconcileState {
-            reconcile_step: VHorizontalPodAutoscalerReconcileStep::Error,
-            scale: None,
-            scaled_resource_api: None,
-            ..state
-        };
-        return (state_error, None);
-    }
-
-    let req = KubeAPIRequest::GetScale(KubeGetScaleRequest {
-        api_resource: resource_api.clone(),
-        name: target.name(),
-        namespace: namespace.clone(),
-    });
-
-    let state_prime = VHorizontalPodAutoscalerReconcileState {
-        reconcile_step: VHorizontalPodAutoscalerReconcileStep::AfterGettingScale,
-        scaled_resource_api: Some(resource_api),
-        ..state
-    };
-
-    return (state_prime, Some(Request::KRequest(req)))
 }
 
 pub fn handle_after_getting_scale(

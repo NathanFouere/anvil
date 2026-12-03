@@ -559,9 +559,11 @@ impl View for KubeUpdateScaleRequest {
     type V = UpdateScaleRequest;
     open spec fn view(&self) -> UpdateScaleRequest {
         UpdateScaleRequest {
-            kind: self.api_resource@.kind,
-            namespace: self.namespace@,
-            name: self.name@,
+            key: ObjectRef {
+                kind: self.api_resource@.kind,
+                name: self.name@,
+                namespace: self.namespace@,
+            },
             scale: self.scale@,
         }
     }

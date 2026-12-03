@@ -279,24 +279,17 @@ pub struct GetScaleResponse {
     pub res: Result<ScaleView, APIError>,
 }
 
-// UpdateScaleRequest replaces the scale subresource (i.e., spec.replicas) of the object identified by key().
+// UpdateScaleRequest replaces the scale subresource (i.e., spec.replicas) of the object identified by key.
 // Unlike UpdateRequest, the kind of the target cannot be read from the sent object (scale is a Scale,
-// not the target), so it is stored explicitly.
-// TODO voir si besoin kind ça me parait louche
+// not the target), so the full key of the target is stored explicitly.
 pub struct UpdateScaleRequest {
-    pub kind: Kind,
-    pub namespace: StringView,
-    pub name: StringView,
+    pub key: ObjectRef,
     pub scale: ScaleView,
 }
 
 impl UpdateScaleRequest {
     pub open spec fn key(self) -> ObjectRef {
-        ObjectRef {
-            kind: self.kind,
-            namespace: self.namespace,
-            name: self.name,
-        }
+        self.key
     }
 }
 
