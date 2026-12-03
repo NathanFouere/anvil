@@ -148,7 +148,11 @@ pub fn reconcile_core(
             if string_equal(&target_kind, "VDeployment") {
                 log_info(&["Its a VDeployment"]);
                 resource_api = VDeployment::api_resource();
-            } else {
+            } else if string_equal(&target_kind, "VReplicaSet")  {
+                log_info(&["Its a VReplicaSet"]);
+                resource_api = VReplicaSet::api_resource();
+            }
+            else {
                 let state_error = VHorizontalPodAutoscalerReconcileState {
                     reconcile_step: VHorizontalPodAutoscalerReconcileStep::Error,
                     scale: None,
@@ -266,7 +270,7 @@ pub fn reconcile_core(
                 }
             }
         },
-        
+
         VHorizontalPodAutoscalerReconcileStep::AfterAttemptingRetry(desired_replicas) => {
             log_info(&["VHPA reconcile step: AfterAttemptingRetry"]);
             let desired_replicas = *desired_replicas;
