@@ -1,3 +1,4 @@
+use crate::kubernetes_api_objects::error::APIError;
 use crate::kubernetes_api_objects::exec::api_resource::ApiResource;
 use crate::kubernetes_api_objects::exec::prelude::*;
 use crate::kubernetes_api_objects::exec::scale::Scale;
@@ -14,7 +15,6 @@ use crate::vreplicaset_controller::trusted::exec_types::VReplicaSet;
 use crate::vstd_ext::{seq_lib::*, string_map::StringMap, string_view::*, vec_lib::*};
 use vstd::prelude::*;
 use vstd::seq_lib::*;
-use crate::kubernetes_api_objects::error::APIError;
 
 fn log_info_impl(parts: &[&str]) {
     tracing::info!("{}", parts.concat());
@@ -133,9 +133,7 @@ pub fn reconcile_core(
         ),
 {
     match state.reconcile_step {
-        VHorizontalPodAutoscalerReconcileStep::Init => {
-            handle_init(vhpa, resp_o, state)
-        },
+        VHorizontalPodAutoscalerReconcileStep::Init => { handle_init(vhpa, resp_o, state) },
         VHorizontalPodAutoscalerReconcileStep::AfterGettingScale => {
             handle_after_getting_scale(vhpa, resp_o, state)
         },
@@ -152,7 +150,7 @@ pub fn reconcile_core(
         _ => {
             log_info(&["VHPA reconcile step: Done/Error (unexpected in reconcile_core)"]);
             return (state, None);
-        }
+        },
     }
 }
 
@@ -176,18 +174,23 @@ pub fn handle_init(
     let namespace = vhpa.metadata().namespace().unwrap();
     let target_kind = target.kind();
 
-    let resource_api_o: Option<ApiResource> =
-        if string_equal(&target_kind, "VDeployment") { Some(VDeployment::api_resource()) }
-        else if string_equal(&target_kind, "VReplicaSet") { Some(VReplicaSet::api_resource()) }
-        else { None };
+    let resource_api_o: Option<ApiResource> = if string_equal(&target_kind, "VDeployment") {
+        Some(VDeployment::api_resource())
+    } else if string_equal(&target_kind, "VReplicaSet") {
+        Some(VReplicaSet::api_resource())
+    } else {
+        None
+    };
 
     match resource_api_o {
         Some(resource_api) => {
-            let req = KubeAPIRequest::GetScale(KubeGetScaleRequest {
-                api_resource: resource_api.clone(),
-                name: target.name(),
-                namespace: namespace,
-            });
+            let req = KubeAPIRequest::GetScale(
+                KubeGetScaleRequest {
+                    api_resource: resource_api.clone(),
+                    name: target.name(),
+                    namespace: namespace,
+                },
+            );
             let state_prime = VHorizontalPodAutoscalerReconcileState {
                 reconcile_step: VHorizontalPodAutoscalerReconcileStep::AfterGettingScale,
                 scaled_resource_api: Some(resource_api),
@@ -219,60 +222,51 @@ pub fn handle_after_getting_scale(
             state@,
         ),
 {
-    // Pour "juste" compiler dans un premier temps, TODO => supprimer
-    let state_compile = VHorizontalPodAutoscalerReconcileState {
-        reconcile_step: VHorizontalPodAutoscalerReconcileStep::Done,
-        scale: None,
-        scaled_resource_api: None,
-        nb_retry: 0,
-    };
-
     log_info(&["VHPA reconcile step: AfterGettingScale"]);
     if !(is_some_k_get_scale_resp!(resp_o) && extract_some_k_scale_resp_as_ref!(resp_o).is_ok()) {
-        return (error_state(state), None);
-    }
-    let scale: Scale = extract_some_k_scale_resp!(resp_o).unwrap();
-    assert(scale.deep_view() == extract_some_k_get_scale_resp_view(resp_o.deep_view()).unwrap());
-
-    let current_replicas = match scale.spec() {
-        Some(spec) => match spec.replicas() {
-            Some(r) => r,
-            _ => 0,
-        },
-        _ => {
-            // TODO => vérifier que controlleur go fait aussi ça
-            return (error_state(state), None);
-        },
-    };
-    let min_replicas: i32 = match vhpa.spec().min_replicas() {
-        Some(m) => m,
-        _ => 1, // 1 by default
-    };
-    let max_replicas: i32 = vhpa.spec().max_replicas();
-
-    let current_replicas_str = i32_to_string(current_replicas);
-    log_info(&["Nb Replicas=", current_replicas_str.as_str()]);
-
-    let mut desired_replicas: i32 = current_replicas;
-    let mut needs_metric_computation = true;
-    if current_replicas > max_replicas {
-        desired_replicas = max_replicas;
-        needs_metric_computation = false;
-    } else if current_replicas < min_replicas {
-        desired_replicas = min_replicas;
-        needs_metric_computation = false;
-    }
-
-    if needs_metric_computation {
-        // TODO, pour le moemnt ignoré
-        return (state_compile, None)
+        (error_state(state), None)
     } else {
-        let state_next = VHorizontalPodAutoscalerReconcileState {
-            reconcile_step: VHorizontalPodAutoscalerReconcileStep::AfterComputingDesiredReplicas(desired_replicas),
-            scale: Some(scale),
-            ..state
-        };
-        return (state_next, None)
+        let scale: Scale = extract_some_k_scale_resp!(resp_o).unwrap();
+        match scale.spec() {
+            Some(spec) => {
+                let current_replicas: i32 = match spec.replicas() {
+                    Some(r) => r,
+                    _ => 0,
+                };
+                let min_replicas: i32 = match vhpa.spec().min_replicas() {
+                    Some(m) => m,
+                    _ => 1,
+                };
+
+                let max_replicas: i32 = vhpa.spec().max_replicas();
+
+                let mut desired_replicas: i32 = current_replicas;
+                let mut needs_metric_computation = true;
+                if current_replicas > max_replicas {
+                    desired_replicas = max_replicas;
+                    needs_metric_computation = false;
+                } else if current_replicas < min_replicas {
+                    desired_replicas = min_replicas;
+                    needs_metric_computation = false;
+                }
+                if !needs_metric_computation {
+                    let state_next = VHorizontalPodAutoscalerReconcileState {
+                        reconcile_step:
+                            VHorizontalPodAutoscalerReconcileStep::AfterComputingDesiredReplicas(
+                            desired_replicas,
+                        ),
+                        scale: Some(scale),
+                        ..state
+                    };
+                    (state_next, None)
+                } else {
+                    // TODO calcul via métriques, ignoré pour l'instant
+                    (temporary_state(state), None)
+                }
+            },
+            // TODO => vérifier que le contrôleur Go fait aussi ça
+            _ => (error_state(state), None),
+        }
     }
 }
 
@@ -308,15 +302,19 @@ pub fn handle_after_computing_desired_replicas(
             new_scale.set_spec(new_spec);
             match state.scaled_resource_api {
                 Some(ref scaled_resource_api) => {
-                    let req = KubeAPIRequest::UpdateScale(KubeUpdateScaleRequest {
-                        api_resource: scaled_resource_api.clone(),
-                        name: target.name(),
-                        namespace: namespace.clone(),
-                        scale: new_scale,
-                    });
+                    let req = KubeAPIRequest::UpdateScale(
+                        KubeUpdateScaleRequest {
+                            api_resource: scaled_resource_api.clone(),
+                            name: target.name(),
+                            namespace: namespace.clone(),
+                            scale: new_scale,
+                        },
+                    );
 
                     let state_prime = VHorizontalPodAutoscalerReconcileState {
-                        reconcile_step: VHorizontalPodAutoscalerReconcileStep::AfterAttemptingRetry(diff),
+                        reconcile_step: VHorizontalPodAutoscalerReconcileStep::AfterAttemptingRetry(
+                            diff,
+                        ),
                         nb_retry: state.nb_retry + 1,
                         ..state
                     };
@@ -324,15 +322,15 @@ pub fn handle_after_computing_desired_replicas(
 
                     // TODO => voir comment gérer retry (voir vdeployment)
                     return (state_prime, Some(Request::KRequest(req)));
-                }
+                },
                 _ => {
                     return (error_state(state), None);
-                }
+                },
             }
-        }
+        },
         _ => {
             return (error_state(state), None);
-        }
+        },
     }
 }
 
@@ -376,20 +374,24 @@ pub fn handle_after_attempting_retry(
     log_info(&["UpdateScale Conflict: refreshing scale"]);
     match state.scaled_resource_api {
         Some(ref scaled_resource_api) => {
-            let req = KubeAPIRequest::GetScale(KubeGetScaleRequest {
-                api_resource: scaled_resource_api.clone(),
-                name: vhpa.spec().scale_target_ref().name(),
-                namespace: namespace.clone(),
-            });
+            let req = KubeAPIRequest::GetScale(
+                KubeGetScaleRequest {
+                    api_resource: scaled_resource_api.clone(),
+                    name: vhpa.spec().scale_target_ref().name(),
+                    namespace: namespace.clone(),
+                },
+            );
             let state_prime = VHorizontalPodAutoscalerReconcileState {
-                reconcile_step: VHorizontalPodAutoscalerReconcileStep::AfterRefreshingScale(desired_replicas),
+                reconcile_step: VHorizontalPodAutoscalerReconcileStep::AfterRefreshingScale(
+                    desired_replicas,
+                ),
                 ..state
             };
             return (state_prime, Some(Request::KRequest(req)));
-        }
+        },
         _ => {
             return (error_state(state), None);
-        }
+        },
     }
 }
 
@@ -415,19 +417,36 @@ pub fn handle_after_refreshing_scale(
     }
     let fresh_scale: Scale = extract_some_k_scale_resp!(resp_o).unwrap();
     let state_prime = VHorizontalPodAutoscalerReconcileState {
-        reconcile_step: VHorizontalPodAutoscalerReconcileStep::AfterComputingDesiredReplicas(desired_replicas),
+        reconcile_step: VHorizontalPodAutoscalerReconcileStep::AfterComputingDesiredReplicas(
+            desired_replicas,
+        ),
         scale: Some(fresh_scale),
         ..state
     };
     return (state_prime, None);
 }
 
-pub fn error_state(state: VHorizontalPodAutoscalerReconcileState) -> (state_prime: VHorizontalPodAutoscalerReconcileState)
-    ensures state_prime@ == model_reconciler::error_state(state@),
+// TODO : à supprimer une fois toutes les étapes de reconcile_core écrites
+pub fn temporary_state(state: VHorizontalPodAutoscalerReconcileState) -> (state_prime:
+    VHorizontalPodAutoscalerReconcileState)
+    ensures
+        state_prime@ == model_reconciler::temporary_state(state@),
+{
+    VHorizontalPodAutoscalerReconcileState {
+        reconcile_step: VHorizontalPodAutoscalerReconcileStep::Done,
+        ..state
+    }
+}
+
+pub fn error_state(state: VHorizontalPodAutoscalerReconcileState) -> (state_prime:
+    VHorizontalPodAutoscalerReconcileState)
+    ensures
+        state_prime@ == model_reconciler::error_state(state@),
 {
     VHorizontalPodAutoscalerReconcileState {
         reconcile_step: VHorizontalPodAutoscalerReconcileStep::Error,
         ..state
     }
 }
+
 } // verus!

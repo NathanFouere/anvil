@@ -60,17 +60,19 @@ impl VHorizontalPodAutoscalerView {
     #[verifier(inline)]
     pub open spec fn _state_validation(self) -> bool {
         // min replicas is non-negative
-        &&& self.spec.min_replicas is Some ==> self.spec.min_replicas->0 >= 0
+        &&& self.spec.min_replicas is Some ==> self.spec.min_replicas->0
+            >= 0
         // max replicas is non negative
         &&& self.spec.max_replicas >= 0
         // TODO => gérer behavior
         // TODO => gérer Metrics
+
     }
 
     // TODO => vérifier que aussi simple que dans ReplicaSet, sinn, se baser sur controller RabbitMq
     #[verifier(inline)]
     pub open spec fn _transition_validation(self, old_obj: VHorizontalPodAutoscalerView) -> bool {
-      true
+        true
     }
 }
 
@@ -94,7 +96,7 @@ impl CustomResourceView for VHorizontalPodAutoscalerView {
 }
 
 pub struct VHorizontalPodAutoscalerSpecView {
-    pub behavior: Option<HorizontalPodAutoscalerBehaviorView>, // Pas utilisé tant qu'on gère pas le calcul de métriques
+    pub behavior: Option<HorizontalPodAutoscalerBehaviorView>,  // Pas utilisé tant qu'on gère pas le calcul de métriques
     pub max_replicas: int,
     pub metrics: Option<MetricSpecView>,  // Pas utilisé tant qu'on gère pas le calcul de métriques
     pub min_replicas: Option<int>,

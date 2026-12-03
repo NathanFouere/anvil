@@ -16,15 +16,26 @@ impl Marshallable for VHorizontalPodAutoscalerReconcileState {
 
     #[verifier(external_body)]
     proof fn marshal_preserves_integrity()
-        ensures forall |o: Self| Self::unmarshal(#[trigger] o.marshal()) is Ok && o == Self::unmarshal(o.marshal())->Ok_0
-    {}
+        ensures
+            forall|o: Self|
+                Self::unmarshal(#[trigger] o.marshal()) is Ok && o == Self::unmarshal(
+                    o.marshal(),
+                )->Ok_0,
+    {
+    }
 }
 
 pub open spec fn v_horizontal_pod_autoscaler_model() -> ControllerModel {
     ControllerModel {
-        reconcile_model: Cluster::installed_reconcile_model::<VHorizontalPodAutoscalerReconciler, VHorizontalPodAutoscalerReconcileState, VHorizontalPodAutoscalerView, VoidEReqView, VoidERespView>(),
+        reconcile_model: Cluster::installed_reconcile_model::<
+            VHorizontalPodAutoscalerReconciler,
+            VHorizontalPodAutoscalerReconcileState,
+            VHorizontalPodAutoscalerView,
+            VoidEReqView,
+            VoidERespView,
+        >(),
         external_model: None,
     }
 }
 
-}
+} // verus!

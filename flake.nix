@@ -73,6 +73,7 @@
         inherit env;
         packages = buildTools ++ [
           verus.verus-analyzer
+          verus.verusfmt
           pkgs.go
           pkgs.kind
           pkgs.kubectl
