@@ -64,12 +64,87 @@ pub open spec fn reconcile_core(
     resp_o: Option<ResponseView<VoidERespView>>,
     state: VHorizontalPodAutoscalerReconcileState,
 ) -> (VHorizontalPodAutoscalerReconcileState, Option<RequestView<VoidEReqView>>) {
-    let state_prime = VHorizontalPodAutoscalerReconcileState {
+    match state.reconcile_step {
+        VHorizontalPodAutoscalerReconcileStepView::Init => {
+            handle_init(vrs, resp_o, state)
+        },
+        VHorizontalPodAutoscalerReconcileStepView::AfterGettingScale => {
+            handle_after_getting_scale(vrs, resp_o, state)
+        },
+        VHorizontalPodAutoscalerReconcileStepView::AfterComputingDesiredReplicas(desired_replicas) => {
+            handle_after_computing_desired_replicas(vrs, resp_o, state, desired_replicas)
+        },
+        VHorizontalPodAutoscalerReconcileStepView::AfterAttemptingRetry(desired_replicas) => {
+            handle_after_attempting_retry(vrs, resp_o, state, desired_replicas)
+        },
+        VHorizontalPodAutoscalerReconcileStepView::AfterRefreshingScale(desired_replicas) => {
+            handle_after_refreshing_scale(vrs, resp_o, state, desired_replicas)
+        },
+        _ => {
+            // Done / Error : états terminaux, reconcile_core n'est plus appelé
+            (state, None)
+        },
+    }
+}
+
+pub open spec fn handle_init(
+    vhpa: VHorizontalPodAutoscalerView,
+    resp_o: Option<ResponseView<VoidERespView>>,
+    state: VHorizontalPodAutoscalerReconcileState,
+) -> (VHorizontalPodAutoscalerReconcileState, Option<RequestView<VoidEReqView>>) {
+    // TODO : résoudre scale_target_ref (VDeployment / VReplicaSet), sinon error_state
+    // TODO : envoyer GetScale et passer à AfterGettingScale
+    (temporary_state(state), None)
+}
+
+pub open spec fn handle_after_getting_scale(
+    vhpa: VHorizontalPodAutoscalerView,
+    resp_o: Option<ResponseView<VoidERespView>>,
+    state: VHorizontalPodAutoscalerReconcileState,
+) -> (VHorizontalPodAutoscalerReconcileState, Option<RequestView<VoidEReqView>>) {
+    // TODO
+    (temporary_state(state), None)
+}
+
+pub open spec fn handle_after_computing_desired_replicas(
+    vhpa: VHorizontalPodAutoscalerView,
+    resp_o: Option<ResponseView<VoidERespView>>,
+    state: VHorizontalPodAutoscalerReconcileState,
+    desired_replicas: int,
+) -> (VHorizontalPodAutoscalerReconcileState, Option<RequestView<VoidEReqView>>) {
+    // TODO
+    (temporary_state(state), None)
+}
+
+pub open spec fn handle_after_attempting_retry(
+    vhpa: VHorizontalPodAutoscalerView,
+    resp_o: Option<ResponseView<VoidERespView>>,
+    state: VHorizontalPodAutoscalerReconcileState,
+    desired_replicas: int,
+) -> (VHorizontalPodAutoscalerReconcileState, Option<RequestView<VoidEReqView>>) {
+    // TODO
+    (temporary_state(state), None)
+}
+
+pub open spec fn handle_after_refreshing_scale(
+    vhpa: VHorizontalPodAutoscalerView,
+    resp_o: Option<ResponseView<VoidERespView>>,
+    state: VHorizontalPodAutoscalerReconcileState,
+    desired_replicas: int,
+) -> (VHorizontalPodAutoscalerReconcileState, Option<RequestView<VoidEReqView>>) {
+    // TODO
+    (temporary_state(state), None)
+}
+
+// TODO : à supprimer une fois toutes les étapes de reconcile_core écrites
+pub open spec fn temporary_state(state: VHorizontalPodAutoscalerReconcileState) -> (state_prime: VHorizontalPodAutoscalerReconcileState)
+{
+    VHorizontalPodAutoscalerReconcileState {
         reconcile_step: VHorizontalPodAutoscalerReconcileStepView::Done,
         ..state
-    };
-    (state_prime, None)
+    }
 }
+
 
 pub open spec fn error_state(state: VHorizontalPodAutoscalerReconcileState) -> (state_prime: VHorizontalPodAutoscalerReconcileState)
 {
