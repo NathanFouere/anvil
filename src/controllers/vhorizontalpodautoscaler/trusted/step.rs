@@ -5,7 +5,9 @@ verus! {
 pub enum VHorizontalPodAutoscalerReconcileStep {
     Init,
     AfterGettingScale,
-    Scales(i32),
+    AfterComputingDesiredReplicas(i32),
+    AfterAttemptingRetry(i32),
+    AfterRefreshingScale(i32),
     Done,
     Error,
 }
@@ -30,9 +32,15 @@ impl View for VHorizontalPodAutoscalerReconcileStep {
         match self {
             VHorizontalPodAutoscalerReconcileStep::Init => VHorizontalPodAutoscalerReconcileStepView::Init,
             VHorizontalPodAutoscalerReconcileStep::AfterGettingScale => VHorizontalPodAutoscalerReconcileStepView::AfterGettingScale,
-            VHorizontalPodAutoscalerReconcileStep::Scales(
-                diff,
-            ) => VHorizontalPodAutoscalerReconcileStepView::Scales(*diff as nat),
+            VHorizontalPodAutoscalerReconcileStep::AfterComputingDesiredReplicas(
+                desired_replicas,
+            ) => VHorizontalPodAutoscalerReconcileStepView::AfterComputingDesiredReplicas(*desired_replicas as nat),
+            VHorizontalPodAutoscalerReconcileStep::AfterAttemptingRetry(
+                desired_replicas,
+            ) => VHorizontalPodAutoscalerReconcileStepView::AfterAttemptingRetry(*desired_replicas as nat),
+            VHorizontalPodAutoscalerReconcileStep::AfterRefreshingScale(
+                desired_replicas,
+            ) => VHorizontalPodAutoscalerReconcileStepView::AfterRefreshingScale(*desired_replicas as nat),
             VHorizontalPodAutoscalerReconcileStep::Done => VHorizontalPodAutoscalerReconcileStepView::Done,
             VHorizontalPodAutoscalerReconcileStep::Error => VHorizontalPodAutoscalerReconcileStepView::Error,
         }
@@ -42,7 +50,9 @@ impl View for VHorizontalPodAutoscalerReconcileStep {
 pub enum VHorizontalPodAutoscalerReconcileStepView {
     Init,
     AfterGettingScale,
-    Scales(nat),
+    AfterComputingDesiredReplicas(nat),
+    AfterAttemptingRetry(nat),
+    AfterRefreshingScale(nat),
     Done,
     Error,
 }

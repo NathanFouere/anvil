@@ -91,6 +91,16 @@ pub open spec fn is_some_k_get_then_update_status_resp_view(resp_o: DefaultResp)
     resp_o is Some && resp_o->0 is KResponse && resp_o->0->KResponse_0 is GetThenUpdateStatusResponse
 }
 
+#[verifier(inline)]
+pub open spec fn is_some_k_get_scale_resp_view(resp_o: DefaultResp) -> bool {
+    resp_o is Some && resp_o->0 is KResponse && resp_o->0->KResponse_0 is GetScaleResponse
+}
+
+#[verifier(inline)]
+pub open spec fn is_some_k_update_scale_resp_view(resp_o: DefaultResp) -> bool {
+    resp_o is Some && resp_o->0 is KResponse && resp_o->0->KResponse_0 is UpdateScaleResponse
+}
+
 // should be called only when is_some_k_get_resp_view holds
 #[verifier(inline)]
 pub open spec fn extract_some_k_get_resp_view(resp_o: DefaultResp) -> Result<DynamicObjectView, APIError> {
@@ -147,6 +157,11 @@ pub open spec fn extract_some_k_get_then_update_status_resp_view(resp_o: Default
 #[verifier(inline)]
 pub open spec fn extract_some_k_get_scale_resp_view(resp_o: DefaultResp) -> Result<ScaleView, APIError> {
     resp_o->0->KResponse_0->GetScaleResponse_0.res
+}
+
+#[verifier(inline)]
+pub open spec fn extract_some_k_update_scale_resp_view(resp_o: DefaultResp) -> Result<ScaleView, APIError> {
+    resp_o->0->KResponse_0->UpdateScaleResponse_0.res
 }
 
 }

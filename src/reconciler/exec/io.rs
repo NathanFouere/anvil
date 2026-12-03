@@ -221,6 +221,14 @@ macro_rules! is_some_k_get_scale_resp {
 }
 
 #[macro_export]
+macro_rules! is_some_k_update_scale_resp {
+    ($r:expr) => {
+        $r.is_some() && $r.as_ref().unwrap().is_k_response()
+        && $r.as_ref().unwrap().as_k_response_ref().is_update_scale_response()
+    };
+}
+
+#[macro_export]
 macro_rules! extract_some_k_get_resp {
     ($r:expr) => {
         $r.unwrap().into_k_response().into_get_response().res
@@ -344,6 +352,20 @@ macro_rules! extract_some_k_scale_resp_as_ref {
     };
 }
 
+#[macro_export]
+macro_rules! extract_some_k_update_scale_resp {
+    ($r:expr) => {
+        $r.unwrap().into_k_response().into_update_scale_response().res
+    };
+}
+
+#[macro_export]
+macro_rules! extract_some_k_update_scale_resp_as_ref {
+    ($r:expr) => {
+        $r.as_ref().unwrap().as_k_response_ref().as_update_scale_response_ref().res
+    };
+}
+
 
 pub use is_some_k_get_resp;
 pub use is_some_k_create_resp;
@@ -372,4 +394,7 @@ pub use extract_some_k_get_then_update_status_resp_as_ref;
 pub use extract_some_k_scale_resp_as_ref;
 pub use extract_some_k_scale_resp;
 pub use is_some_k_get_scale_resp;
+pub use is_some_k_update_scale_resp;
+pub use extract_some_k_update_scale_resp;
+pub use extract_some_k_update_scale_resp_as_ref;
 }
