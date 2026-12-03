@@ -137,9 +137,8 @@ pub fn reconcile_core(
         VHorizontalPodAutoscalerReconcileStep::AfterGettingScale => {
             handle_after_getting_scale(vhpa, resp_o, state)
         },
-        // TODO => renommé diff en desired replicas
-        VHorizontalPodAutoscalerReconcileStep::AfterComputingDesiredReplicas(diff) => {
-            handle_after_computing_desired_replicas(vhpa, resp_o, state, diff)
+        VHorizontalPodAutoscalerReconcileStep::AfterComputingDesiredReplicas(desired_replicas) => {
+            handle_after_computing_desired_replicas(vhpa, resp_o, state, desired_replicas)
         },
         VHorizontalPodAutoscalerReconcileStep::AfterAttemptingRetry(desired_replicas) => {
             handle_after_attempting_retry(vhpa, resp_o, state, desired_replicas)
@@ -270,12 +269,11 @@ pub fn handle_after_getting_scale(
     }
 }
 
-// TODO => renommé diff en desired replicas
 pub fn handle_after_computing_desired_replicas(
     vhpa: &VHorizontalPodAutoscaler,
     resp_o: Option<Response<VoidEResp>>,
     state: VHorizontalPodAutoscalerReconcileState,
-    diff: i32,
+    desired_replicas: i32,
 ) -> (res: (VHorizontalPodAutoscalerReconcileState, Option<Request<VoidEReq>>))
     requires
         vhpa@.well_formed(),
@@ -284,10 +282,13 @@ pub fn handle_after_computing_desired_replicas(
             vhpa@,
             resp_o.deep_view(),
             state@,
-            diff as int,
+            desired_replicas as int,
         ),
 {
-    log_info(&["VHPA reconcile step: Scales with diff=", diff.to_string().as_str()]);
+    log_info(&["VHPA reconcile step: Scales with diff=", desired_replicas.to_string().as_str()]);
+    if state.nb_retry >= 4 {
+        return (error_state(state), None);
+    }
     let target = vhpa.spec().scale_target_ref();
     let namespace = vhpa.metadata().namespace().unwrap();
 
@@ -298,7 +299,7 @@ pub fn handle_after_computing_desired_replicas(
                 Some(spec) => spec,
                 _ => ScaleSpec::default(),
             };
-            new_spec.set_replicas(diff);
+            new_spec.set_replicas(desired_replicas);
             new_scale.set_spec(new_spec);
             match state.scaled_resource_api {
                 Some(ref scaled_resource_api) => {
@@ -313,7 +314,7 @@ pub fn handle_after_computing_desired_replicas(
 
                     let state_prime = VHorizontalPodAutoscalerReconcileState {
                         reconcile_step: VHorizontalPodAutoscalerReconcileStep::AfterAttemptingRetry(
-                            diff,
+                            desired_replicas,
                         ),
                         nb_retry: state.nb_retry + 1,
                         ..state
