@@ -11,7 +11,6 @@ use crate::vhorizontalpodautoscaler::model::reconciler as model_reconciler;
 use crate::vhorizontalpodautoscaler::trusted::{
     exec_types::*, spec_types::VHorizontalPodAutoscalerView, step::*,
 };
-use crate::vreplicaset_controller::trusted::exec_types::VReplicaSet;
 use crate::vstd_ext::{seq_lib::*, string_map::StringMap, string_view::*, vec_lib::*};
 use vstd::prelude::*;
 use vstd::seq_lib::*;
@@ -173,10 +172,9 @@ pub fn handle_init(
     let namespace = vhpa.metadata().namespace().unwrap();
     let target_kind = target.kind();
 
+    // Dans un premier temps, seul VDeployment est géré comme cible
     let resource_api_o: Option<ApiResource> = if string_equal(&target_kind, "VDeployment") {
         Some(VDeployment::api_resource())
-    } else if string_equal(&target_kind, "VReplicaSet") {
-        Some(VReplicaSet::api_resource())
     } else {
         None
     };
@@ -321,7 +319,6 @@ pub fn handle_after_computing_desired_replicas(
                     };
                     log_info(&["Sent update scale request"]);
 
-                    // TODO => voir comment gérer retry (voir vdeployment)
                     return (state_prime, Some(Request::KRequest(req)));
                 },
                 _ => {

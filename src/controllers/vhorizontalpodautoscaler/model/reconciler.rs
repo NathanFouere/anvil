@@ -1,4 +1,3 @@
-use crate::crds::VReplicaSet;
 use crate::kubernetes_api_objects::error::APIError;
 use crate::kubernetes_api_objects::spec::prelude::*;
 use crate::kubernetes_api_objects::spec::scale::ScaleView;
@@ -6,7 +5,6 @@ use crate::kubernetes_api_objects::spec::scale_spec::ScaleSpecView;
 use crate::reconciler::spec::{io::*, reconciler::*};
 use crate::vdeployment_controller::trusted::spec_types::VDeploymentView;
 use crate::vhorizontalpodautoscaler::trusted::{spec_types::*, step::*};
-use crate::vreplicaset_controller::trusted::spec_types::VReplicaSetView;
 use vstd::prelude::*;
 
 verus! {
@@ -105,10 +103,9 @@ pub open spec fn handle_init(
     let target = vhpa.spec.scale_target_ref;
     let namespace = vhpa.metadata.namespace.unwrap();
 
+    // Dans un premier temps, seul VDeployment est géré comme cible
     let target_kind_o: Option<Kind> = if target.kind == "VDeployment"@ {
         Some(VDeploymentView::kind())
-    } else if target.kind == "VReplicaSet"@ {
-        Some(VReplicaSetView::kind())
     } else {
         None
     };
@@ -142,26 +139,39 @@ pub open spec fn handle_after_getting_scale(
     resp_o: Option<ResponseView<VoidERespView>>,
     state: VHorizontalPodAutoscalerReconcileState,
 ) -> (VHorizontalPodAutoscalerReconcileState, Option<RequestView<VoidEReqView>>) {
-    if !(is_some_k_get_scale_resp_view(resp_o) && extract_some_k_get_scale_resp_view(resp_o).is_ok()) {
+    if !(is_some_k_get_scale_resp_view(resp_o) && extract_some_k_get_scale_resp_view(
+        resp_o,
+    ).is_ok()) {
         (error_state(state), None)
     } else {
         let scale = extract_some_k_get_scale_resp_view(resp_o).unwrap();
         match scale.spec {
             Some(spec) => {
-                let current_replicas = match spec.replicas { Some(r) => r, _ => 0 };
-                let min_replicas = match vhpa.spec.min_replicas { Some(m) => m, _ => 1 };  // 1 by default
+                let current_replicas = match spec.replicas {
+                    Some(r) => r,
+                    _ => 0,
+                };
+                let min_replicas = match vhpa.spec.min_replicas {
+                    Some(m) => m,
+                    _ => 1,
+                };  // 1 by default
                 let max_replicas = vhpa.spec.max_replicas;
 
-                let desired_replicas =
-                    if current_replicas > max_replicas { max_replicas }
-                    else if current_replicas < min_replicas { min_replicas }
-                    else { current_replicas };
-                let needs_metric_computation =
-                    !(current_replicas > max_replicas || current_replicas < min_replicas);
+                let desired_replicas = if current_replicas > max_replicas {
+                    max_replicas
+                } else if current_replicas < min_replicas {
+                    min_replicas
+                } else {
+                    current_replicas
+                };
+                let needs_metric_computation = !(current_replicas > max_replicas || current_replicas
+                    < min_replicas);
 
                 if !needs_metric_computation {
                     let state_next = VHorizontalPodAutoscalerReconcileState {
-                        reconcile_step: VHorizontalPodAutoscalerReconcileStepView::AfterComputingDesiredReplicas(desired_replicas),
+                        reconcile_step:
+                            VHorizontalPodAutoscalerReconcileStepView::AfterComputingDesiredReplicas(
+                        desired_replicas),
                         scale: Some(scale),
                         ..state
                     };
@@ -198,16 +208,20 @@ pub open spec fn handle_after_computing_desired_replicas(
                 let new_scale = scale.with_spec(new_spec);
                 match state.scaled_kind {
                     Some(scaled_kind) => {
-                        let req = APIRequest::UpdateScaleRequest(UpdateScaleRequest {
-                            key: ObjectRef { kind: scaled_kind, name: target.name, namespace },
-                            scale: new_scale,
-                        });
+                        let req = APIRequest::UpdateScaleRequest(
+                            UpdateScaleRequest {
+                                key: ObjectRef { kind: scaled_kind, name: target.name, namespace },
+                                scale: new_scale,
+                            },
+                        );
                         let state_prime = VHorizontalPodAutoscalerReconcileState {
-                            reconcile_step: VHorizontalPodAutoscalerReconcileStepView::AfterAttemptingRetry(desired_replicas),
+                            reconcile_step:
+                                VHorizontalPodAutoscalerReconcileStepView::AfterAttemptingRetry(
+                                desired_replicas,
+                            ),
                             nb_retry: state.nb_retry + 1,
                             ..state
                         };
-                        // TODO => voir comment gérer retry (voir vdeployment)
                         (state_prime, Some(RequestView::KRequest(req)))
                     },
                     _ => (error_state(state), None),
@@ -243,11 +257,20 @@ pub open spec fn handle_after_attempting_retry(
         } else {
             match state.scaled_kind {
                 Some(scaled_kind) => {
-                    let req = APIRequest::GetScaleRequest(GetScaleRequest {
-                        key: ObjectRef { kind: scaled_kind, name: vhpa.spec.scale_target_ref.name, namespace },
-                    });
+                    let req = APIRequest::GetScaleRequest(
+                        GetScaleRequest {
+                            key: ObjectRef {
+                                kind: scaled_kind,
+                                name: vhpa.spec.scale_target_ref.name,
+                                namespace,
+                            },
+                        },
+                    );
                     let state_prime = VHorizontalPodAutoscalerReconcileState {
-                        reconcile_step: VHorizontalPodAutoscalerReconcileStepView::AfterRefreshingScale(desired_replicas),
+                        reconcile_step:
+                            VHorizontalPodAutoscalerReconcileStepView::AfterRefreshingScale(
+                            desired_replicas,
+                        ),
                         ..state
                     };
                     (state_prime, Some(RequestView::KRequest(req)))
@@ -264,12 +287,17 @@ pub open spec fn handle_after_refreshing_scale(
     state: VHorizontalPodAutoscalerReconcileState,
     desired_replicas: int,
 ) -> (VHorizontalPodAutoscalerReconcileState, Option<RequestView<VoidEReqView>>) {
-    if !(is_some_k_get_scale_resp_view(resp_o) && extract_some_k_get_scale_resp_view(resp_o).is_ok()) {
+    if !(is_some_k_get_scale_resp_view(resp_o) && extract_some_k_get_scale_resp_view(
+        resp_o,
+    ).is_ok()) {
         (error_state(state), None)
     } else {
         let fresh_scale = extract_some_k_get_scale_resp_view(resp_o).unwrap();
         let state_prime = VHorizontalPodAutoscalerReconcileState {
-            reconcile_step: VHorizontalPodAutoscalerReconcileStepView::AfterComputingDesiredReplicas(desired_replicas),
+            reconcile_step:
+                VHorizontalPodAutoscalerReconcileStepView::AfterComputingDesiredReplicas(
+                desired_replicas,
+            ),
             scale: Some(fresh_scale),
             ..state
         };

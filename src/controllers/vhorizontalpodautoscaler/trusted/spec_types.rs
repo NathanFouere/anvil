@@ -6,7 +6,6 @@ use crate::kubernetes_api_objects::spec::metric_spec::MetricSpecView;
 use crate::kubernetes_api_objects::spec::metric_status::MetricStatusView;
 use crate::kubernetes_api_objects::spec::time::TimeView;
 use crate::kubernetes_api_objects::spec::{label_selector::*, pod_template_spec::*, prelude::*};
-use crate::vreplicaset_controller::trusted::spec_types::VReplicaSetView;
 use vstd::prelude::*;
 
 verus! {
@@ -62,11 +61,13 @@ impl VHorizontalPodAutoscalerView {
         // min replicas is non-negative
         &&& self.spec.min_replicas is Some ==> self.spec.min_replicas->0
             >= 0
-        // max replicas is non negative
-        &&& self.spec.max_replicas >= 0
+        // max replicas is valid
+        &&& self.spec.max_replicas >= 1
+        // max replicas is greater than min_replicas
+        // TODO vérifier que k8s accepte l'égalité sur le nombre de replicas
+        &&& self.spec.min_replicas is Some ==> self.spec.max_replicas >= self.spec.min_replicas->0
         // TODO => gérer behavior
         // TODO => gérer Metrics
-
     }
 
     // TODO => vérifier que aussi simple que dans ReplicaSet, sinn, se baser sur controller RabbitMq
